@@ -548,7 +548,7 @@ describe("failure classification", () => {
     expect(code).toBe(69);
   });
 
-  it("maps malformed input JSON to nonzero other than 69", async () => {
+  it("maps malformed input JSON to nonzero outside 69 and 70", async () => {
     const dir = await makeTempDir();
     const inputPath = join(dir, "bad.json");
     await writeFile(inputPath, "{not json");
@@ -562,6 +562,7 @@ describe("failure classification", () => {
     );
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
   it("maps invalid print-cap arguments to nonzero outside 69 and 70", async () => {
@@ -579,7 +580,7 @@ describe("failure classification", () => {
     expect(stderr.join("\n")).not.toContain("SECRET-DO-NOT-LEAK");
   });
 
-  it("maps navigation failure to nonzero other than 69", async () => {
+  it("maps navigation failure to nonzero outside 69 and 70", async () => {
     const { code } = await runFailure({
       page: {
         goto: vi.fn(async () => {
@@ -589,9 +590,10 @@ describe("failure classification", () => {
     });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
-  it("maps a visible page error banner to nonzero other than 69", async () => {
+  it("maps a visible page error banner to nonzero outside 69 and 70", async () => {
     const { code } = await runFailure({
       page: {
         waitForFunction: vi.fn(async () => ({
@@ -601,9 +603,10 @@ describe("failure classification", () => {
     });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
-  it("maps missing render-done to nonzero other than 69", async () => {
+  it("maps missing render-done to nonzero outside 69 and 70", async () => {
     const { code } = await runFailure({
       page: {
         waitForFunction: vi.fn(async () => {
@@ -613,6 +616,7 @@ describe("failure classification", () => {
     });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
   it("maps overflow offenders to exit 70", async () => {
@@ -663,7 +667,7 @@ describe("failure classification", () => {
     expect(code).not.toBe(70);
   });
 
-  it("maps invalid PDF bytes to nonzero other than 69", async () => {
+  it("maps invalid PDF bytes to nonzero outside 69 and 70", async () => {
     const dir = await makeTempDir();
     const harness = await makeFakeHarness(dir, {
       page: {
@@ -678,9 +682,10 @@ describe("failure classification", () => {
     );
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
-  it("maps post-launch browser failure to nonzero other than 69", async () => {
+  it("maps post-launch browser failure to nonzero outside 69 and 70", async () => {
     const { code } = await runFailure({
       page: {
         pdf: vi.fn(async () => {
@@ -690,9 +695,10 @@ describe("failure classification", () => {
     });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
-  it("maps deadline breach to nonzero other than 69", async () => {
+  it("maps deadline breach to nonzero outside 69 and 70", async () => {
     const { code } = await runFailure({
       deps: {
         now: () => PDF_DEADLINE_MS + 1,
@@ -700,6 +706,7 @@ describe("failure classification", () => {
     });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 });
 
