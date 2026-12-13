@@ -33,6 +33,33 @@ describe("renderer documentation contract", () => {
     expect(browserInstall).toBeGreaterThan(npmInstall);
   });
 
+  it("documents print-cap CLI flags, validation, and defaults", () => {
+    const readme = read("README.md");
+    expect(readme).toContain("--print-projects <N>");
+    expect(readme).toContain("--print-experiences <N>");
+    expect(readme).toMatch(/positive decimal/i);
+    expect(readme).toMatch(
+      /duplicat(e|es).*(reject|invalid)|(reject|invalid).*duplicat/i,
+    );
+    expect(readme).toMatch(/absent[\s\S]*default|default[\s\S]*absent/i);
+  });
+
+  it("documents overflow exit 70, renderer-only exit 69, and exactly-one-page output", () => {
+    const readme = read("README.md");
+    expect(readme).toContain("exit 70");
+    expect(readme).toMatch(/print-layout overflow/i);
+    expect(readme).toContain("exactly one PDF page");
+    expect(readme).toMatch(
+      /exit 69`?\s+only[\s\S]*renderer runtime (?:is )?unavailable/i,
+    );
+    if (existsSync("AGENTS.md")) {
+      const agents = read("AGENTS.md");
+      expect(agents).toContain("--print-projects <N>");
+      expect(agents).toContain("--print-experiences <N>");
+      expect(agents).toContain("exit 70");
+    }
+  });
+
   it("documents the loopback/data-only network policy", () => {
     const readme = read("README.md");
     expect(readme).toContain("127.0.0.1");
