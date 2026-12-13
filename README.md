@@ -84,6 +84,36 @@ mode, JSON mode, on screen, and in print/PDF output.
   then to the default of 2. Screen rendering always shows every entry
   regardless of this parameter.
 
+### JSON resume documents
+
+JSON mode accepts a schema_version: 2 payload in either of two shapes. The first is an envelope:
+
+```json
+{
+  "schema_version": 2,
+  "generator": "projects_backend_database",
+  "document": { "resume": { "name": "Jane Doe" } }
+}
+```
+
+or a bare document whose top-level object is the document itself:
+
+```json
+{
+  "resume": { "name": "Jane Doe" }
+}
+```
+
+A bare document is treated as schema version 2 unless it carries a different
+top-level `schema_version`. Envelopes must carry `schema_version: 2`; version
+1, version 3, and malformed documents show the JSON error banner instead of
+rendering. Schema-v2 metadata such as `visibility` and `video` is accepted but
+not rendered as page content.
+
+JSON mode renders the supplied rows verbatim, including rows marked
+`active: false`. The caller owns inactive-row filtering before invoking JSON
+mode or the PDF renderer.
+
 ### Development Proxy
 
 The webpack dev server proxies `/api` requests to `http://localhost:8000` by default. Modify `webpack.config.dev.js` to change the backend URL:
@@ -194,6 +224,55 @@ Click the **"Save as PDF"** button or use your browser's print function (`Ctrl+P
 - Limits portfolio projects to first 6 entries
 - Limits work experiences to the first 2 entries (override with `?printExperiences`)
 - Preserves colors with `print-color-adjust: exact`
+
+### Server-side PDF renderer
+
+The repository includes a headless Chromium renderer for backend-generated
+PDFs. Install dependencies first, then install the pinned browser revision:
+
+```bash
+npm install
+npx playwright-core install chromium
+```
+
+Render a schema-version-2 JSON file through the npm wrapper:
+
+```bash
+npm run pdf -- --json <file> [--out <file>]
+```
+
+or invoke the CLI directly:
+
+```bash
+node scripts/render-pdf.js --json <file> [--out <file>]
+```
+
+When `--out` is absent, the input extension is replaced with `.pdf`; when the
+input has no extension, `.pdf` is appended. Paths may be absolute or relative
+to the caller's working directory. The renderer's own asset root is resolved
+from `scripts/render-pdf.js`, so callers such as a backend service may use a
+foreign working directory.
+
+Exit status is `0` only after the output file is written and starts with
+`%PDF-`. The CLI uses `exit 69` only when the renderer runtime is unavailable:
+`playwright-core` cannot be imported, the pinned Chromium executable is
+missing, Chromium cannot launch, or the local static server cannot bind.
+Argument errors, unreadable or invalid JSON, navigation/render failures,
+layout overflow, internal timeout, and invalid output use another nonzero
+status. Renderer output avoids copying resume document content into stdout or
+stderr.
+
+The renderer serves only the allowlisted local asset set on an ephemeral
+`127.0.0.1` port under `/css-resume/`. Page network requests are limited to
+that exact renderer origin and `data:` URLs. Remote HTTP/HTTPS images and all
+other schemes or origins are blocked; a blocked image does not abort the
+render. No credentials or authorization headers are added.
+
+Print layout uses the same `@page` CSS as browser printing. Content that
+overflows the fixed A4 print layout is treated as a render failure rather
+than silently clipped. In tightly sandboxed containers, Chromium may need the
+platform's usual `--no-sandbox` operational workaround; do not weaken network
+or input validation to accommodate it.
 
 ## 📄 License
 
