@@ -47,6 +47,25 @@ const writeInputDocument = async (dir, document = documentWithSecret()) => {
   return { inputPath, document };
 };
 
+const pdfWithPages = (pageCount = 1) => {
+  const kids = Array.from(
+    { length: pageCount },
+    (_, index) => `${index + 2} 0 R`,
+  ).join(" ");
+  const leaves = Array.from(
+    { length: pageCount },
+    (_, index) =>
+      `${index + 2} 0 obj\n<</Type /Page /Parent 1 0 R>>\nendobj\n`,
+  ).join("");
+  return `%PDF-1.4\n1 0 obj\n<</Type /Pages /Count ${pageCount} /Kids [${kids}]>>\nendobj\n${leaves}%%EOF\n`;
+};
+
+const pdfWithMissingLeaves = () =>
+  "%PDF-1.4\n1 0 obj\n<</Type /Pages /Count 1 /Kids [2 0 R]>>\nendobj\n%%EOF\n";
+
+const pdfWithMismatchedCount = () =>
+  "%PDF-1.4\n1 0 obj\n<</Type /Pages /Count 2 /Kids [2 0 R]>>\nendobj\n2 0 obj\n<</Type /Page /Parent 1 0 R>>\nendobj\n%%EOF\n";
+
 const makeFakeHarness = async (dir, overrides = {}) => {
   const { inputPath, document } = await writeInputDocument(
     dir,
@@ -60,7 +79,7 @@ const makeFakeHarness = async (dir, overrides = {}) => {
     evaluate: vi.fn(async () => []),
     goto: vi.fn(async () => {}),
     pdf: vi.fn(async ({ path }) => {
-      await writeFile(path, "%PDF-fake\n");
+      await writeFile(path, pdfWithPages(1));
     }),
     route: vi.fn(async (_pattern, handler) => {
       routeHandlers.push(handler);
@@ -157,6 +176,88 @@ describe("parseRenderPdfArgs", () => {
         "/tmp/work",
       ),
     ).toThrow();
+  });
+
+  it("parses independent print-cap flags in either relative order", () => {
+    expect(
+      parseRenderPdfArgs(
+        [
+          "--print-projects",
+          "3",
+          "--json",
+          "in.json",
+          "--print-experiences",
+          "1",
+          "--out",
+          "out.pdf",
+        ],
+        "/tmp/work",
+      ),
+    ).toEqual({
+      jsonPath: resolve("/tmp/work/in.json"),
+      outPath: resolve("/tmp/work/out.pdf"),
+      printProjects: "3",
+      printExperiences: "1",
+    });
+
+    expect(
+      parseRenderPdfArgs(
+        [
+          "--json",
+          "in.json",
+          "--out",
+          "out.pdf",
+          "--print-experiences",
+          "2",
+          "--print-projects",
+          "4",
+        ],
+        "/tmp/work",
+      ),
+    ).toEqual({
+      jsonPath: resolve("/tmp/work/in.json"),
+      outPath: resolve("/tmp/work/out.pdf"),
+      printProjects: "4",
+      printExperiences: "2",
+    });
+  });
+
+  it("preserves leading zeroes in valid positive print-cap values", () => {
+    expect(
+      parseRenderPdfArgs(
+        ["--json", "in.json", "--print-projects", "001"],
+        "/tmp/work",
+      ).printProjects,
+    ).toBe("001");
+  });
+
+  it("rejects duplicate, missing, malformed, zero, and equals-form print caps", () => {
+    for (const argv of [
+      ["--json", "in.json", "--print-projects"],
+      ["--json", "in.json", "--print-experiences"],
+      ["--json", "in.json", "--print-projects", "0"],
+      ["--json", "in.json", "--print-projects", "000"],
+      ["--json", "in.json", "--print-experiences", "-1"],
+      ["--json", "in.json", "--print-experiences", "+1"],
+      ["--json", "in.json", "--print-projects", "1.5"],
+      ["--json", "in.json", "--print-projects", " 1"],
+      ["--json", "in.json", "--print-projects", "1 "],
+      ["--json", "in.json", "--print-experiences", "abc"],
+      ["--json", "in.json", "--print-experiences", "1e2"],
+      ["--json", "in.json", "--print-projects=2"],
+      ["--json", "in.json", "--print-experiences=1"],
+      ["--json", "in.json", "--print-projects", "1", "--print-projects", "2"],
+      [
+        "--json",
+        "in.json",
+        "--print-experiences",
+        "1",
+        "--print-experiences",
+        "2",
+      ],
+    ]) {
+      expect(() => parseRenderPdfArgs(argv, "/tmp/work")).toThrow();
+    }
   });
 });
 
@@ -274,6 +375,52 @@ describe("renderPdf orchestration", () => {
     );
     expect(harness.browser.close).toHaveBeenCalledOnce();
     expect(harness.server.close).toHaveBeenCalledOnce();
+  });
+
+  it("passes supplied print caps through the navigation query string", async () => {
+    const cases = [
+      {
+        args: ["--print-projects", "3"],
+        printExperiences: null,
+        printProjects: "3",
+      },
+      {
+        args: ["--print-experiences", "1"],
+        printExperiences: "1",
+        printProjects: null,
+      },
+      {
+        args: ["--print-experiences", "2", "--print-projects", "4"],
+        printExperiences: "2",
+        printProjects: "4",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const dir = await makeTempDir();
+      const harness = await makeFakeHarness(dir);
+      const code = await runCli(
+        [
+          "--json",
+          harness.inputPath,
+          "--out",
+          harness.outputPath,
+          ...testCase.args,
+        ],
+        harness.deps,
+      );
+
+      expect(code).toBe(0);
+      const url = new URL(harness.page.goto.mock.calls[0][0]);
+      expect(url.origin).toBe("http://127.0.0.1:41234");
+      expect(url.pathname).toBe("/css-resume/");
+      expect(url.searchParams.get("printProjects")).toBe(
+        testCase.printProjects,
+      );
+      expect(url.searchParams.get("printExperiences")).toBe(
+        testCase.printExperiences,
+      );
+    }
   });
 
   it("creates window.__CONFIG__ when absent and preserves an existing config", () => {
@@ -418,6 +565,21 @@ describe("failure classification", () => {
     expect(code).not.toBe(69);
   });
 
+  it("maps invalid print-cap arguments to nonzero outside 69 and 70", async () => {
+    const { code, stderr } = await runFailure({}, (harness) => [
+      "--json",
+      harness.inputPath,
+      "--out",
+      harness.outputPath,
+      "--print-projects",
+      "0",
+    ]);
+    expect(code).not.toBe(0);
+    expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
+    expect(stderr.join("\n")).not.toContain("SECRET-DO-NOT-LEAK");
+  });
+
   it("maps navigation failure to nonzero other than 69", async () => {
     const { code } = await runFailure({
       page: {
@@ -454,14 +616,52 @@ describe("failure classification", () => {
     expect(code).not.toBe(69);
   });
 
-  it("maps overflow offenders to nonzero other than 69", async () => {
+  it("maps overflow offenders to exit 70", async () => {
     const { code } = await runFailure({
       page: {
         evaluate: vi.fn(async () => [{ axis: "y", selector: "body" }]),
       },
     });
+    expect(code).toBe(70);
+  });
+
+  it("maps multi-page PDF output to exit 70", async () => {
+    const { code } = await runFailure({
+      page: {
+        pdf: vi.fn(async ({ path }) => {
+          await writeFile(path, pdfWithPages(2));
+        }),
+      },
+    });
+    expect(code).toBe(70);
+  });
+
+  it("maps indeterminate PDF page counts to nonzero outside 69 and 70", async () => {
+    for (const bytes of [pdfWithMissingLeaves(), pdfWithMismatchedCount()]) {
+      const { code } = await runFailure({
+        page: {
+          pdf: vi.fn(async ({ path }) => {
+            await writeFile(path, bytes);
+          }),
+        },
+      });
+      expect(code).not.toBe(0);
+      expect(code).not.toBe(69);
+      expect(code).not.toBe(70);
+    }
+  });
+
+  it("does not count page-tree nodes as leaf pages", async () => {
+    const { code } = await runFailure({
+      page: {
+        pdf: vi.fn(async ({ path }) => {
+          await writeFile(path, pdfWithMissingLeaves());
+        }),
+      },
+    });
     expect(code).not.toBe(0);
     expect(code).not.toBe(69);
+    expect(code).not.toBe(70);
   });
 
   it("maps invalid PDF bytes to nonzero other than 69", async () => {

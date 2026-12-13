@@ -45,6 +45,25 @@ describe("collectPrintOverflowOffenders", () => {
     );
   });
 
+  it("detects body overflow even when computed body overflow is visible", () => {
+    setBox(document.body, {
+      clientHeight: 100,
+      clientWidth: 100,
+      overflowX: "visible",
+      overflowY: "visible",
+      scrollHeight: 102,
+      scrollWidth: 102,
+    });
+
+    const offenders = collectPrintOverflowOffenders();
+    expect(offenders).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ axis: "y", tagName: "BODY" }),
+        expect.objectContaining({ axis: "x", tagName: "BODY" }),
+      ]),
+    );
+  });
+
   it("tolerates overflow at exactly the 1px epsilon", () => {
     setBox(document.body, {
       clientHeight: 100,
