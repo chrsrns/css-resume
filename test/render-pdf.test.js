@@ -54,8 +54,7 @@ const pdfWithPages = (pageCount = 1) => {
   ).join(" ");
   const leaves = Array.from(
     { length: pageCount },
-    (_, index) =>
-      `${index + 2} 0 obj\n<</Type /Page /Parent 1 0 R>>\nendobj\n`,
+    (_, index) => `${index + 2} 0 obj\n<</Type /Page /Parent 1 0 R>>\nendobj\n`,
   ).join("");
   return `%PDF-1.4\n1 0 obj\n<</Type /Pages /Count ${pageCount} /Kids [${kids}]>>\nendobj\n${leaves}%%EOF\n`;
 };

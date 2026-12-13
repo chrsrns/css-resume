@@ -8,6 +8,7 @@ const PDF_DEADLINE_MS = 25_000;
 const CLEANUP_GRACE_MS = 2_000;
 const EXIT_RENDER_FAILURE = 1;
 const EXIT_RENDERER_UNAVAILABLE = 69;
+const EXIT_PRINT_OVERFLOW = 70;
 const PROCESS_STARTED_AT = Date.now();
 const VIEWPORT = { width: 1280, height: 720 };
 
@@ -31,17 +32,36 @@ const defaultOutputPath = (jsonPath) => {
     : `${jsonPath}.pdf`;
 };
 
+const PRINT_CAP_FLAGS = new Map([
+  ["--print-projects", "printProjects"],
+  ["--print-experiences", "printExperiences"],
+]);
+
+const isPositiveDecimalCap = (value) =>
+  typeof value === "string" && /^\d+$/.test(value) && /[1-9]/.test(value);
+
 const parseRenderPdfArgs = (argv, cwd = process.cwd()) => {
   let jsonArg;
   let outArg;
+  const printCaps = {};
+  const seenPrintCaps = new Set();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--json" || arg === "--out") {
+    if (arg === "--json" || arg === "--out" || PRINT_CAP_FLAGS.has(arg)) {
       if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) {
         throw new RenderPdfError("invalid renderer arguments");
       }
-      if (arg === "--json") jsonArg = argv[i + 1];
-      else outArg = argv[i + 1];
+      const value = argv[i + 1];
+      if (arg === "--json") jsonArg = value;
+      else if (arg === "--out") outArg = value;
+      else {
+        const key = PRINT_CAP_FLAGS.get(arg);
+        if (seenPrintCaps.has(key) || !isPositiveDecimalCap(value)) {
+          throw new RenderPdfError("invalid renderer arguments");
+        }
+        seenPrintCaps.add(key);
+        printCaps[key] = value;
+      }
       i += 1;
       continue;
     }
@@ -57,7 +77,7 @@ const parseRenderPdfArgs = (argv, cwd = process.cwd()) => {
   if (jsonPath === outPath) {
     throw new RenderPdfError("input and output paths must differ");
   }
-  return { jsonPath, outPath };
+  return { jsonPath, outPath, ...printCaps };
 };
 
 const MIME_TYPES = new Map([
@@ -244,14 +264,15 @@ function collectPrintOverflowOffenders() {
       id: element.id || "",
       tagName: element.tagName,
     };
+    const isBody = element === document.body;
     if (
-      ["hidden", "clip"].includes(style.overflowX) &&
+      (isBody || ["hidden", "clip"].includes(style.overflowX)) &&
       element.scrollWidth > element.clientWidth + epsilonPx
     ) {
       offenders.push({ ...descriptor, axis: "x" });
     }
     if (
-      ["hidden", "clip"].includes(style.overflowY) &&
+      (isBody || ["hidden", "clip"].includes(style.overflowY)) &&
       element.scrollHeight > element.clientHeight + epsilonPx
     ) {
       offenders.push({ ...descriptor, axis: "y" });
@@ -388,6 +409,30 @@ const verifyChromiumExecutable = async (chromium) => {
   }
 };
 
+const PDF_PAGE_TREE_PATTERN = /\/Type\s*\/Pages\b/;
+const PDF_PAGE_LEAF_PATTERN = /\/Type\s*\/Page(?!s)\b/;
+const PDF_COUNT_PATTERN = /\/Count\s+(-?\d+)/;
+
+const extractPdfPageCount = (bytes) => {
+  const text = Buffer.from(bytes).toString("latin1");
+  const objects = text.split(/endobj\b/);
+  const treeCounts = [];
+  let leafCount = 0;
+
+  for (const objectText of objects) {
+    if (PDF_PAGE_TREE_PATTERN.test(objectText)) {
+      const countMatch = PDF_COUNT_PATTERN.exec(objectText);
+      if (countMatch) treeCounts.push(Number(countMatch[1]));
+    }
+    if (PDF_PAGE_LEAF_PATTERN.test(objectText)) leafCount += 1;
+  }
+
+  if (treeCounts.length === 0 || leafCount === 0) return null;
+  const treeCount = Math.max(...treeCounts);
+  if (!Number.isInteger(treeCount) || treeCount !== leafCount) return null;
+  return treeCount;
+};
+
 const verifyPdfOutput = async (outPath) => {
   let bytes;
   try {
@@ -397,6 +442,16 @@ const verifyPdfOutput = async (outPath) => {
   }
   if (bytes.length < 5 || bytes.subarray(0, 5).toString() !== "%PDF-") {
     throw new RenderPdfError("output PDF is invalid");
+  }
+  const pageCount = extractPdfPageCount(bytes);
+  if (pageCount == null) {
+    throw new RenderPdfError("output PDF is invalid");
+  }
+  if (pageCount !== 1) {
+    throw new RenderPdfError(
+      "print layout overflow detected",
+      EXIT_PRINT_OVERFLOW,
+    );
   }
 };
 
@@ -415,10 +470,8 @@ const runCli = async (argv, dependencies = {}) => {
   let browser;
   let server;
   try {
-    const { jsonPath, outPath } = parseRenderPdfArgs(
-      argv,
-      dependencies.cwd ?? process.cwd(),
-    );
+    const { jsonPath, outPath, printProjects, printExperiences } =
+      parseRenderPdfArgs(argv, dependencies.cwd ?? process.cwd());
     await validateOutputParent(outPath);
     const document = await readInputDocument(jsonPath);
 
@@ -462,8 +515,15 @@ const runCli = async (argv, dependencies = {}) => {
       page.route("**/*", createNetworkRequestHandler(server.origin)),
     );
     await deadline.race(page.addInitScript(installResumeJson, document));
+    const rendererUrl = new URL(`${server.origin}/css-resume/`);
+    if (printProjects !== undefined) {
+      rendererUrl.searchParams.set("printProjects", printProjects);
+    }
+    if (printExperiences !== undefined) {
+      rendererUrl.searchParams.set("printExperiences", printExperiences);
+    }
     await deadline.race(
-      page.goto(`${server.origin}/css-resume/`, {
+      page.goto(rendererUrl.toString(), {
         timeout: deadline.remaining(),
         waitUntil: "load",
       }),
@@ -484,7 +544,10 @@ const runCli = async (argv, dependencies = {}) => {
       page.evaluate(collectPrintOverflowOffenders),
     );
     if (Array.isArray(offenders) && offenders.length > 0) {
-      throw new RenderPdfError("print layout overflow detected");
+      throw new RenderPdfError(
+        "print layout overflow detected",
+        EXIT_PRINT_OVERFLOW,
+      );
     }
 
     await deadline.race(
@@ -526,8 +589,10 @@ export {
   collectPrintOverflowOffenders,
   createStaticServer,
   defaultOutputPath,
+  extractPdfPageCount,
   EXIT_RENDER_FAILURE,
   EXIT_RENDERER_UNAVAILABLE,
+  EXIT_PRINT_OVERFLOW,
   installResumeJson,
   parseRenderPdfArgs,
   PDF_DEADLINE_MS,
