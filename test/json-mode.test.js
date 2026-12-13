@@ -10,9 +10,7 @@ import {
 
 describe("resolveJsonSource", () => {
   it("returns null when no JSON source is configured", () => {
-    expect(
-      resolveJsonSource({ search: "", hash: "", config: {} }),
-    ).toBeNull();
+    expect(resolveJsonSource({ search: "", hash: "", config: {} })).toBeNull();
   });
 
   it("returns the ?json-url query parameter source", () => {
@@ -40,9 +38,9 @@ describe("resolveJsonSource", () => {
       resolveJsonSource({
         search: "",
         hash: "",
-        config: { RESUME_JSON: "{\"resume\":{}}" },
+        config: { RESUME_JSON: '{"resume":{}}' },
       }),
-    ).toEqual({ type: "inline", value: "{\"resume\":{}}" });
+    ).toEqual({ type: "inline", value: '{"resume":{}}' });
   });
 
   it("returns the RESUME_JSON_URL config source", () => {
@@ -79,18 +77,23 @@ describe("resolveJsonSource", () => {
     };
     expect(resolveJsonSource(base).type).toBe("fragment-gz");
 
-    expect(
-      resolveJsonSource({ ...base, hash: "#json=AAA" }).type,
-    ).toBe("fragment");
+    expect(resolveJsonSource({ ...base, hash: "#json=AAA" }).type).toBe(
+      "fragment",
+    );
 
     expect(resolveJsonSource({ ...base, hash: "" }).type).toBe("url");
 
-    expect(
-      resolveJsonSource({ ...base, hash: "", search: "" }).type,
-    ).toBe("inline");
+    expect(resolveJsonSource({ ...base, hash: "", search: "" }).type).toBe(
+      "inline",
+    );
 
     expect(
-      resolveJsonSource({ ...base, hash: "", search: "", config: { RESUME_JSON_URL: "/c.json" } }).type,
+      resolveJsonSource({
+        ...base,
+        hash: "",
+        search: "",
+        config: { RESUME_JSON_URL: "/c.json" },
+      }).type,
     ).toBe("inline-url");
   });
 
@@ -118,28 +121,45 @@ describe("resolveJsonSource", () => {
 describe("normalizeResumeDocument", () => {
   const bareDoc = { resume: { name: "Jane" } };
 
-  it("accepts a bare document and defaults schema_version to 1", () => {
+  it("accepts a bare document as schema_version 2 by default", () => {
     expect(normalizeResumeDocument(bareDoc)).toBe(bareDoc);
   });
 
-  it("accepts an envelope with schema_version 1", () => {
-    const env = { schema_version: 1, generator: "x", document: bareDoc };
+  it("accepts an envelope with schema_version 2", () => {
+    const env = { schema_version: 2, generator: "x", document: bareDoc };
     expect(normalizeResumeDocument(env)).toBe(bareDoc);
   });
 
-  it("rejects an envelope with a schema_version other than 1", () => {
-    const env = { schema_version: 2, generator: "x", document: bareDoc };
-    expect(() => normalizeResumeDocument(env)).toThrow(JsonDocumentError);
+  it("rejects an envelope with a schema_version other than 2", () => {
+    for (const schemaVersion of [1, 3]) {
+      const env = {
+        schema_version: schemaVersion,
+        generator: "x",
+        document: bareDoc,
+      };
+      expect(() => normalizeResumeDocument(env)).toThrow(JsonDocumentError);
+    }
   });
 
-  it("rejects a bare document whose top-level schema_version is not 1", () => {
-    const doc = { ...bareDoc, schema_version: 3 };
-    expect(() => normalizeResumeDocument(doc)).toThrow(JsonDocumentError);
+  it("rejects a bare document whose top-level schema_version is not 2", () => {
+    for (const schemaVersion of [1, 3]) {
+      const doc = { ...bareDoc, schema_version: schemaVersion };
+      expect(() => normalizeResumeDocument(doc)).toThrow(JsonDocumentError);
+    }
   });
 
-  it("accepts a bare document carrying schema_version 1", () => {
-    const doc = { ...bareDoc, schema_version: 1 };
+  it("accepts a bare document carrying schema_version 2", () => {
+    const doc = { ...bareDoc, schema_version: 2 };
     expect(normalizeResumeDocument(doc)).toBe(doc);
+  });
+
+  it("tolerates schema-v2 visibility metadata without rendering it as document content", () => {
+    const doc = {
+      ...bareDoc,
+      resume: { ...bareDoc.resume, visibility: "private" },
+    };
+    const env = { schema_version: 2, generator: "x", document: doc };
+    expect(normalizeResumeDocument(env)).toBe(doc);
   });
 
   it("rejects non-object values", () => {
