@@ -1,0 +1,138 @@
+{
+  "resume": {
+    "id": 0,
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "executive_summary": "Seasoned developer.",
+    "location": "New York, NY",
+    "github_url": "https://github.com/janedoe",
+    "mobile_number": "+1 555",
+    "profile_image_url": "https://example.com/p.jpg",
+    "visibility": "public",
+    "video": "https://example.com/intro.mp4"
+  },
+  "education": [
+    {
+      "id": 1,
+      "resume_id": 0,
+      "education_stage": "BS",
+      "institution_name": "State University",
+      "degree": "Computer Science",
+      "start_date": "2020-09",
+      "end_date": "2024-05",
+      "description": "Studied systems.",
+      "display_order": null,
+      "active": true
+    }
+  ],
+  "education_key_points": {
+    "1": [
+      {
+        "id": 1,
+        "education_id": 1,
+        "key_point": "Graduated with honors",
+        "display_order": null,
+        "active": true
+      }
+    ]
+  },
+  "skills": [
+    {
+      "id": 1,
+      "resume_id": 0,
+      "skill_name": "Rust",
+      "confidence_percentage": 90,
+      "display_order": null
+    }
+  ],
+  "work_experiences": [
+    {
+      "id": 1,
+      "resume_id": 0,
+      "job_title": "Engineer",
+      "company_name": "Acme",
+      "start_date": "2020-01",
+      "end_date": null,
+      "description": "Built services.",
+      "display_order": null,
+      "active": true
+    }
+  ],
+  "work_experience_key_points": {
+    "1": [
+      {
+        "id": 1,
+        "work_experience_id": 1,
+        "key_point": "Led the team",
+        "display_order": null,
+        "active": true
+      }
+    ]
+  },
+  "portfolio_projects": [
+    {
+      "id": 1,
+      "resume_id": 0,
+      "project_name": "Resume Engine",
+      "image_url": "",
+      "project_link": "https://example.com",
+      "source_code_link": "https://github.com/janedoe/proj",
+      "description": "Demo project",
+      "display_order": null,
+      "active": true,
+      "video_url": null
+    },
+    {
+      "id": 2,
+      "resume_id": 0,
+      "project_name": "Second Project",
+      "image_url": "",
+      "project_link": "https://example.org",
+      "source_code_link": "https://github.com/janedoe/proj2",
+      "description": "Another demo",
+      "display_order": null,
+      "active": true,
+      "video_url": null
+    }
+  ],
+  "portfolio_key_points": {
+    "1": [
+      {
+        "id": 1,
+        "portfolio_project_id": 1,
+        "key_point": "Shipped v1",
+        "display_order": null,
+        "active": true
+      }
+    ]
+  },
+  "portfolio_technologies": {
+    "1": [
+      {
+        "id": 1,
+        "portfolio_project_id": 1,
+        "technology_name": "Rust",
+        "display_order": null,
+        "active": true
+      }
+    ]
+  },
+  "languages": [
+    {
+      "id": 1,
+      "resume_id": 0,
+      "language_name": "Rust",
+      "display_order": null
+    }
+  ],
+  "frameworks": {
+    "1": [
+      {
+        "id": 1,
+        "language_id": 1,
+        "framework_name": "Rocket",
+        "display_order": null
+      }
+    ]
+  }
+}

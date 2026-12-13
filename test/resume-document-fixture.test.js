@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { resumeDocumentFixture } from "./fixtures/resumeDocument.js";
 
+const expectExactKeys = (row, keys) => {
+  expect(Object.keys(row).sort()).toEqual([...keys].sort());
+};
+
 const expectNullableDisplayOrder = (rows) => {
   for (const row of rows) {
     expect(row).toHaveProperty("display_order");
@@ -87,6 +91,99 @@ describe("schema-v2 resume document fixture fidelity", () => {
       for (const row of rows) expect(String(row.language_id)).toBe(parentId);
     }
 
-    expect(doc.portfolio_projects[0]).toHaveProperty("video_url");
+    expectExactKeys(doc.resume, [
+      "email",
+      "executive_summary",
+      "github_url",
+      "id",
+      "location",
+      "mobile_number",
+      "name",
+      "profile_image_url",
+      "video",
+      "visibility",
+    ]);
+    expectExactKeys(doc.education[0], [
+      "active",
+      "degree",
+      "description",
+      "display_order",
+      "education_stage",
+      "end_date",
+      "id",
+      "institution_name",
+      "resume_id",
+      "start_date",
+    ]);
+    expectExactKeys(educationRows[0], [
+      "active",
+      "display_order",
+      "education_id",
+      "id",
+      "key_point",
+    ]);
+    expectExactKeys(doc.skills[0], [
+      "confidence_percentage",
+      "display_order",
+      "id",
+      "resume_id",
+      "skill_name",
+    ]);
+    expectExactKeys(doc.work_experiences[0], [
+      "active",
+      "company_name",
+      "description",
+      "display_order",
+      "end_date",
+      "id",
+      "job_title",
+      "resume_id",
+      "start_date",
+    ]);
+    expectExactKeys(workRows[0], [
+      "active",
+      "display_order",
+      "id",
+      "key_point",
+      "work_experience_id",
+    ]);
+    expectExactKeys(doc.portfolio_projects[0], [
+      "active",
+      "description",
+      "display_order",
+      "id",
+      "image_url",
+      "project_link",
+      "project_name",
+      "resume_id",
+      "source_code_link",
+      "video_url",
+    ]);
+    expectExactKeys(projectPointRows[0], [
+      "active",
+      "display_order",
+      "id",
+      "key_point",
+      "portfolio_project_id",
+    ]);
+    expectExactKeys(technologyRows[0], [
+      "active",
+      "display_order",
+      "id",
+      "portfolio_project_id",
+      "technology_name",
+    ]);
+    expectExactKeys(doc.languages[0], [
+      "display_order",
+      "id",
+      "language_name",
+      "resume_id",
+    ]);
+    expectExactKeys(frameworkRows[0], [
+      "display_order",
+      "framework_name",
+      "id",
+      "language_id",
+    ]);
   });
 });

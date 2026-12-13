@@ -302,7 +302,7 @@ describe("network policy", () => {
     const route = {
       abort: vi.fn(async () => {}),
       continue: vi.fn(async () => {}),
-      request: { url: () => url },
+      request: () => ({ url: () => url }),
     };
     await handler(route);
     return route;
