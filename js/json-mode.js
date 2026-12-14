@@ -194,14 +194,14 @@ const normalizeResumeDocument = (value) => {
 
   let doc;
   if ("document" in value) {
-    if (value.schema_version !== 1) {
+    if (value.schema_version !== 2) {
       throw new JsonDocumentError(
         `unsupported schema_version: ${value.schema_version}`,
       );
     }
     doc = value.document;
   } else {
-    if ("schema_version" in value && value.schema_version !== 1) {
+    if ("schema_version" in value && value.schema_version !== 2) {
       throw new JsonDocumentError(
         `unsupported schema_version: ${value.schema_version}`,
       );

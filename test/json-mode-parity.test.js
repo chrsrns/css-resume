@@ -55,4 +55,17 @@ describe("JSON mode render parity", () => {
 
     expect(jsonMode).toEqual(apiMode);
   });
+
+  it("renders rows carrying active false verbatim", () => {
+    const doc = resumeDocumentFixture();
+    doc.work_experiences[0].active = false;
+    doc.work_experiences[0].company_name = "Inactive Verbatim Corp";
+
+    setFullPageHtml();
+    renderResumeDocument(doc);
+
+    expect(
+      document.getElementById("experienceContainer").textContent,
+    ).toContain("Inactive Verbatim Corp");
+  });
 });
