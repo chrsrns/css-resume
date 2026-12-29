@@ -6,9 +6,9 @@ import {
 } from "./fixtures/resumeDocument.js";
 
 class FakeIntersectionObserver {
-  observe() { }
-  unobserve() { }
-  disconnect() { }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
 }
 
 const RESUME_UUID = "018e5c5e-8f4a-7b2c-9d1e-3f4a5b6c7d8e";
@@ -112,15 +112,15 @@ describe("JSON mode boot", () => {
       document.getElementById("professionalSummaryContainer").textContent,
     ).toContain("Seasoned developer.");
     expect(document.querySelectorAll("#skillsList li").length).toBe(1);
-    expect(
-      document.getElementById("educationContainer").textContent,
-    ).toContain("State University");
+    expect(document.getElementById("educationContainer").textContent).toContain(
+      "State University",
+    );
     expect(
       document.getElementById("experienceContainer").textContent,
     ).toContain("Engineer @ Acme");
-    expect(
-      document.getElementById("languagesContainer").textContent,
-    ).toContain("Rocket");
+    expect(document.getElementById("languagesContainer").textContent).toContain(
+      "Rocket",
+    );
     expect(
       document.querySelectorAll("#projectsContainer .static-project-card")
         .length,
@@ -161,7 +161,7 @@ describe("JSON mode boot", () => {
   it("accepts an envelope document", async () => {
     window.__CONFIG__ = {
       RESUME_JSON: {
-        schema_version: 1,
+        schema_version: 2,
         generator: "projects_backend_database",
         document: resumeDocumentFixture(),
       },
@@ -205,9 +205,7 @@ describe("JSON mode render completion", () => {
     await settleAllImages(onReady());
 
     expect(window.__RESUME_RENDER_DONE__).toBe(true);
-    for (const overlay of document.querySelectorAll(
-      ".overlay-placeholder",
-    )) {
+    for (const overlay of document.querySelectorAll(".overlay-placeholder")) {
       expect(overlay.classList.contains("hidden")).toBe(true);
     }
   });
@@ -229,8 +227,8 @@ describe("JSON mode render completion", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(window.__RESUME_RENDER_DONE__).toBeUndefined();
 
-    const pendingImgs = [...document.querySelectorAll("img")].filter(
-      (img) => img.getAttribute("src"),
+    const pendingImgs = [...document.querySelectorAll("img")].filter((img) =>
+      img.getAttribute("src"),
     );
     expect(pendingImgs.length).toBeGreaterThan(1);
 
@@ -311,7 +309,7 @@ describe("JSON mode error state", () => {
   it("shows the error banner on a schema_version mismatch", async () => {
     window.__CONFIG__ = {
       RESUME_JSON: {
-        schema_version: 2,
+        schema_version: 1,
         generator: "x",
         document: resumeDocumentFixture(),
       },
